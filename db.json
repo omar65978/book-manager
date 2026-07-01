@@ -1,0 +1,51 @@
+{
+  "books": [
+    {
+      "id": 1,
+      "title": "The Pragmatic Programmer",
+      "author": "Hunt & Thomas",
+      "year": 1999,
+      "genre": "tech",
+      "read": true,
+      "cover": "https://covers.openlibrary.org/b/isbn/9780201616224-L.jpg",
+      "tags": [
+        "classic",
+        "craftsmanship"
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Dune",
+      "author": "Frank Herbert",
+      "year": 1965,
+      "genre": "sci-fi",
+      "read": false,
+      "cover": "https://covers.openlibrary.org/b/isbn/9780441013593-L.jpg",
+      "tags": [
+        "epic",
+        "desert"
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Atomic Habits",
+      "author": "James Clear",
+      "year": 2018,
+      "genre": "self-help",
+      "read": false,
+      "cover": "https://covers.openlibrary.org/b/isbn/9780735211292-L.jpg",
+      "tags": [
+        "productivity"
+      ]
+    },
+    {
+      "title": "The Midnight Library",
+      "author": "Matt Haig",
+      "year": 2020,
+      "genre": "fiction",
+      "read": false,
+      "tags": [],
+      "id": 4
+    }
+  ]
+}
