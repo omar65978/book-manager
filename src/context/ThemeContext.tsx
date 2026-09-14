@@ -9,9 +9,10 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
+const isTheme = (value: unknown): value is Theme => value === "light" || value === "dark";
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useLocalStorage<Theme>("shelf:theme", "light");
+  const [theme, setTheme] = useLocalStorage<Theme>("shelf:theme", "light", isTheme);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);

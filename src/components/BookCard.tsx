@@ -1,15 +1,11 @@
 import { Link } from "react-router-dom";
+import type { SyntheticEvent } from "react";
 import type { Book } from "@/types";
 import { Card } from "@/components/Card";
 import { useFavorites } from "@/context/FavoritesContext";
 import { useToggleRead } from "@/hooks/useBooks";
 import { CheckIcon, HeartIcon } from "@/components/icons";
-
-const FALLBACK_COVER =
-  "data:image/svg+xml;utf8," +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="100%" height="100%" fill="#e2e6eb"/><text x="50%" y="50%" font-family="sans-serif" font-size="20" fill="#8b949e" text-anchor="middle" dominant-baseline="middle">No cover</text></svg>`,
-  );
+import { FALLBACK_COVER } from "@/lib/fallbackCover";
 
 interface BookCardProps {
   book: Book;
@@ -20,6 +16,11 @@ export function BookCard({ book }: BookCardProps) {
   const toggleRead = useToggleRead();
   const favorite = isFavorite(book.id);
 
+  const handleImageError = (event: SyntheticEvent<HTMLImageElement>) => {
+    event.currentTarget.onerror = null;
+    event.currentTarget.src = FALLBACK_COVER;
+  };
+
   return (
     <Card padded={false} className="book-card">
       <Link to={`/books/${book.id}`} aria-label={`View details for ${book.title}`}>
@@ -28,9 +29,8 @@ export function BookCard({ book }: BookCardProps) {
           src={book.cover || FALLBACK_COVER}
           alt={`Cover of ${book.title}`}
           loading="lazy"
-          onError={(event) => {
-            event.currentTarget.src = FALLBACK_COVER;
-          }}
+          decoding="async"
+          onError={handleImageError}
         />
       </Link>
       <div className="book-body">
@@ -52,8 +52,7 @@ export function BookCard({ book }: BookCardProps) {
       <div className="card-actions">
         <button
           type="button"
-          className="btn btn-ghost btn-sm"
-          style={{ flex: 1 }}
+          className="btn btn-ghost btn-sm btn-fill"
           disabled={toggleRead.isPending}
           onClick={() => toggleRead.mutate({ id: book.id, read: !book.read })}
         >
@@ -64,11 +63,17 @@ export function BookCard({ book }: BookCardProps) {
           className={`fav-btn ${favorite ? "active" : ""}`}
           aria-pressed={favorite}
           aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
+          title={favorite ? "Remove from favorites" : "Add to favorites"}
           onClick={() => toggleFavorite(book.id)}
         >
           <HeartIcon filled={favorite} />
         </button>
       </div>
+      {toggleRead.isError && (
+        <p className="card-error" role="alert">
+          Couldn&apos;t update the reading status.
+        </p>
+      )}
     </Card>
   );
 }

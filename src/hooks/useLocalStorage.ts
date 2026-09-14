@@ -1,17 +1,29 @@
 import { useCallback, useEffect, useState } from "react";
 
-function readValue<T>(key: string, fallback: T): T {
+const acceptAny = <T,>(_value: unknown): _value is T => true;
+
+function readValue<T>(
+  key: string,
+  fallback: T,
+  isValid: (value: unknown) => value is T,
+): T {
   if (typeof window === "undefined") return fallback;
   try {
     const item = window.localStorage.getItem(key);
-    return item ? (JSON.parse(item) as T) : fallback;
+    if (!item) return fallback;
+    const parsed: unknown = JSON.parse(item);
+    return isValid(parsed) ? parsed : fallback;
   } catch {
     return fallback;
   }
 }
 
-export function useLocalStorage<T>(key: string, initialValue: T) {
-  const [value, setValue] = useState<T>(() => readValue(key, initialValue));
+export function useLocalStorage<T>(
+  key: string,
+  initialValue: T,
+  isValid: (value: unknown) => value is T = acceptAny,
+) {
+  const [value, setValue] = useState<T>(() => readValue(key, initialValue, isValid));
 
   const setStoredValue = useCallback(
     (next: T | ((prev: T) => T)) => {
@@ -27,6 +39,16 @@ export function useLocalStorage<T>(key: string, initialValue: T) {
       return;
     }
   }, [key, value]);
+
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== key) return;
+      setValue(readValue(key, initialValue, isValid));
+    };
+
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, [initialValue, isValid, key]);
 
   return [value, setStoredValue] as const;
 }

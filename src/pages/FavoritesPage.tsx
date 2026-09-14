@@ -4,7 +4,7 @@ import { useBooksQuery } from "@/hooks/useBooks";
 import { useFavorites } from "@/context/FavoritesContext";
 
 export default function FavoritesPage() {
-  const { data: books, isLoading, isError } = useBooksQuery();
+  const { data: books, isLoading, isError, error, refetch } = useBooksQuery();
   const { favorites } = useFavorites();
 
   const favoriteBooks = (books ?? []).filter((book) => favorites.includes(book.id));
@@ -17,15 +17,19 @@ export default function FavoritesPage() {
       </div>
 
       {isLoading && (
-        <div className="state">
+        <div className="state" role="status" aria-live="polite">
           <div className="spinner" aria-hidden="true" />
-          Loading...
+          Loading favorites...
         </div>
       )}
 
       {isError && (
-        <div className="error-box">
+        <div className="error-box" role="alert">
           <h3>Couldn&apos;t load favorites</h3>
+          <p className="hint">{error instanceof Error ? error.message : "Please try again."}</p>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => refetch()}>
+            Retry
+          </button>
         </div>
       )}
 
@@ -34,7 +38,7 @@ export default function FavoritesPage() {
           <h3>No favorites yet</h3>
           <p>
             Browse the{" "}
-            <Link to="/" style={{ color: "var(--primary)", fontWeight: 600 }}>
+            <Link to="/" className="text-link">
               library
             </Link>{" "}
             and tap the heart on any book.

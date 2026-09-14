@@ -1,14 +1,10 @@
+import type { SyntheticEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card } from "@/components/Card";
 import { useBookQuery, useToggleRead } from "@/hooks/useBooks";
 import { useFavorites } from "@/context/FavoritesContext";
 import { ArrowLeftIcon, CheckIcon, HeartIcon } from "@/components/icons";
-
-const FALLBACK_COVER =
-  "data:image/svg+xml;utf8," +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="100%" height="100%" fill="#e2e6eb"/><text x="50%" y="50%" font-family="sans-serif" font-size="20" fill="#8b949e" text-anchor="middle" dominant-baseline="middle">No cover</text></svg>`,
-  );
+import { FALLBACK_COVER } from "@/lib/fallbackCover";
 
 export default function BookDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -18,7 +14,7 @@ export default function BookDetailsPage() {
 
   if (isLoading) {
     return (
-      <div className="state">
+      <div className="state" role="status" aria-live="polite">
         <div className="spinner" aria-hidden="true" />
         Loading book...
       </div>
@@ -27,9 +23,9 @@ export default function BookDetailsPage() {
 
   if (isError || !book) {
     return (
-      <div className="error-box">
+      <div className="error-box" role="alert">
         <h3>Book not found</h3>
-        <p className="hint">{(error as Error)?.message ?? "This book may have been removed."}</p>
+        <p className="hint">{error instanceof Error ? error.message : "This book may have been removed."}</p>
         <Link to="/" className="btn btn-ghost btn-sm">
           Back to library
         </Link>
@@ -38,6 +34,10 @@ export default function BookDetailsPage() {
   }
 
   const favorite = isFavorite(book.id);
+  const handleImageError = (event: SyntheticEvent<HTMLImageElement>) => {
+    event.currentTarget.onerror = null;
+    event.currentTarget.src = FALLBACK_COVER;
+  };
 
   return (
     <div>
@@ -51,9 +51,8 @@ export default function BookDetailsPage() {
             className="details-cover"
             src={book.cover || FALLBACK_COVER}
             alt={`Cover of ${book.title}`}
-            onError={(event) => {
-              event.currentTarget.src = FALLBACK_COVER;
-            }}
+            decoding="async"
+            onError={handleImageError}
           />
           <div>
             <h1>{book.title}</h1>
@@ -72,7 +71,7 @@ export default function BookDetailsPage() {
             </div>
 
             {book.tags && book.tags.length > 0 && (
-              <div className="tag-row" style={{ marginBottom: "1.25rem" }}>
+              <div className="tag-row details-tags">
                 {book.tags.map((tag) => (
                   <span key={tag} className="badge">
                     #{tag}
@@ -93,12 +92,18 @@ export default function BookDetailsPage() {
               <button
                 type="button"
                 className={`btn btn-ghost ${favorite ? "active" : ""}`}
+                aria-pressed={favorite}
                 onClick={() => toggleFavorite(book.id)}
               >
                 <HeartIcon filled={favorite} width={18} height={18} />
                 {favorite ? "Favorited" : "Add to favorites"}
               </button>
             </div>
+            {toggleRead.isError && (
+              <p className="card-error" role="alert">
+                Couldn&apos;t update the reading status. Please try again.
+              </p>
+            )}
           </div>
         </div>
       </Card>

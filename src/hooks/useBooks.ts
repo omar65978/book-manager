@@ -7,6 +7,12 @@ export const bookKeys = {
   detail: (id: string | number) => ["books", String(id)] as const,
 };
 
+export function isValidBookId(id: string | undefined): id is string {
+  if (!id || !/^\d+$/.test(id)) return false;
+  const numericId = Number(id);
+  return Number.isSafeInteger(numericId) && numericId > 0;
+}
+
 export function useBooksQuery() {
   return useQuery({
     queryKey: bookKeys.all,
@@ -15,10 +21,11 @@ export function useBooksQuery() {
 }
 
 export function useBookQuery(id: string | undefined) {
+  const enabled = isValidBookId(id);
   return useQuery({
     queryKey: bookKeys.detail(id ?? ""),
     queryFn: ({ signal }) => fetchBook(id as string, signal),
-    enabled: Boolean(id),
+    enabled,
   });
 }
 
@@ -42,17 +49,22 @@ export function useToggleRead() {
     onMutate: async ({ id, read }) => {
       await queryClient.cancelQueries({ queryKey: bookKeys.all });
       const previous = queryClient.getQueryData<Book[]>(bookKeys.all);
+      const previousDetail = queryClient.getQueryData<Book>(bookKeys.detail(id));
       queryClient.setQueryData<Book[]>(bookKeys.all, (prev) =>
         prev?.map((book) => (book.id === id ? { ...book, read } : book)),
       );
       queryClient.setQueryData<Book>(bookKeys.detail(id), (prev) =>
         prev ? { ...prev, read } : prev,
       );
-      return { previous };
+      return { previous, previousDetail };
     },
-    onError: (_error, _variables, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(bookKeys.all, context.previous);
+    onError: (_error, variables, context) => {
+      if (!context) return;
+      queryClient.setQueryData(bookKeys.all, context.previous);
+      if (context.previousDetail) {
+        queryClient.setQueryData(bookKeys.detail(variables.id), context.previousDetail);
+      } else {
+        queryClient.removeQueries({ queryKey: bookKeys.detail(variables.id), exact: true });
       }
     },
     onSettled: (_data, _error, variables) => {

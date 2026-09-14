@@ -1,6 +1,14 @@
-import { defineConfig } from "vite";
+import { defineConfig, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
+
+const apiProxy: Record<string, ProxyOptions> = {
+  "/api": {
+    target: "http://localhost:4000",
+    changeOrigin: true,
+    rewrite: (requestPath) => requestPath.replace(/^\/api/, ""),
+  },
+};
 
 export default defineConfig({
   plugins: [react()],
@@ -11,12 +19,12 @@ export default defineConfig({
   },
   server: {
     host: true,
-    proxy: {
-      "/api": {
-        target: "http://localhost:4000",
-        changeOrigin: true,
-        rewrite: (p) => p.replace(/^\/api/, ""),
-      },
-    },
+    allowedHosts: true,
+    proxy: apiProxy,
+  },
+  preview: {
+    host: true,
+    allowedHosts: true,
+    proxy: apiProxy,
   },
 });

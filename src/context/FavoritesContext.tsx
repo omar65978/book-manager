@@ -8,9 +8,17 @@ interface FavoritesContextValue {
 }
 
 const FavoritesContext = createContext<FavoritesContextValue | undefined>(undefined);
+const emptyFavorites: number[] = [];
+const isFavorites = (value: unknown): value is number[] =>
+  Array.isArray(value) &&
+  value.every((id) => typeof id === "number" && Number.isSafeInteger(id) && id > 0);
 
 export function FavoritesProvider({ children }: { children: ReactNode }) {
-  const [favorites, setFavorites] = useLocalStorage<number[]>("shelf:favorites", []);
+  const [favorites, setFavorites] = useLocalStorage<number[]>(
+    "shelf:favorites",
+    emptyFavorites,
+    isFavorites,
+  );
 
   const value = useMemo<FavoritesContextValue>(
     () => ({

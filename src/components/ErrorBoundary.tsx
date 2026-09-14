@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Component, type ReactNode } from "react";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -17,10 +17,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return { hasError: true, message: error.message };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    console.log("[v0] ErrorBoundary caught:", error.message, info.componentStack);
-  }
-
   handleReset = () => {
     this.setState({ hasError: false, message: "" });
   };
@@ -29,7 +25,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback;
       return (
-        <div className="error-box">
+        <div className="error-box" role="alert">
           <h3>Something went wrong</h3>
           <p className="hint">{this.state.message || "An unexpected error occurred."}</p>
           <button type="button" className="btn btn-ghost btn-sm" onClick={this.handleReset}>

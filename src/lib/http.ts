@@ -1,7 +1,9 @@
 import axios from "axios";
 
+const apiBaseUrl = import.meta.env.VITE_API_URL?.trim() || "/api";
+
 export const http = axios.create({
-  baseURL: "https://my-json-server.github.io/omar65978/book-manager",
+  baseURL: apiBaseUrl,
   headers: {
     "Content-Type": "application/json",
   },

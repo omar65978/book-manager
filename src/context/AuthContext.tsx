@@ -8,9 +8,14 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [isLoggedIn, setIsLoggedIn] = useLocalStorage<boolean>("shelf:loggedIn", false);
+  const [isLoggedIn, setIsLoggedIn] = useLocalStorage<boolean>(
+    "shelf:loggedIn",
+    false,
+    isBoolean,
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({

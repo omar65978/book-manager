@@ -9,10 +9,16 @@ import {
   filterReducer,
   genreOptions,
   initialFilterState,
+  type GenreFilter,
+  type SortOrder,
 } from "@/hooks/filterReducer";
 import type { Book } from "@/types";
 
 type Scope = "all" | "favorites" | "read";
+
+function isScope(value: string): value is Scope {
+  return value === "all" || value === "favorites" || value === "read";
+}
 
 export default function HomePage() {
   const { data: books, isLoading, isError, error, refetch } = useBooksQuery();
@@ -54,6 +60,16 @@ export default function HomePage() {
     return result;
   }, [books, debouncedSearch, scope, filters, favorites]);
 
+  const resetView = () => {
+    setSearch("");
+    setScope("all");
+    dispatch({ type: "reset" });
+  };
+
+  const handleScopeChange = (value: string) => {
+    if (isScope(value)) setScope(value);
+  };
+
   return (
     <div>
       <div className="page-head">
@@ -61,8 +77,8 @@ export default function HomePage() {
         <p>Browse, search, and keep track of everything on your shelf.</p>
       </div>
 
-      <Tabs value={scope} onChange={(value) => setScope(value as Scope)}>
-        <Tabs.List>
+      <Tabs value={scope} onChange={handleScopeChange}>
+        <Tabs.List label="Library scope">
           <Tabs.Tab value="all">All</Tabs.Tab>
           <Tabs.Tab value="favorites">Favorites</Tabs.Tab>
           <Tabs.Tab value="read">Read</Tabs.Tab>
@@ -80,11 +96,10 @@ export default function HomePage() {
           aria-label="Search books"
         />
         <select
-          className="select"
-          style={{ width: "auto" }}
+          className="select toolbar-select"
           value={filters.genre}
           onChange={(event) =>
-            dispatch({ type: "setGenre", genre: event.target.value as never })
+            dispatch({ type: "setGenre", genre: event.target.value as GenreFilter })
           }
           aria-label="Filter by genre"
         >
@@ -95,11 +110,10 @@ export default function HomePage() {
           ))}
         </select>
         <select
-          className="select"
-          style={{ width: "auto" }}
+          className="select toolbar-select"
           value={filters.sort}
           onChange={(event) =>
-            dispatch({ type: "setSort", sort: event.target.value as never })
+            dispatch({ type: "setSort", sort: event.target.value as SortOrder })
           }
           aria-label="Sort books"
         >
@@ -107,26 +121,22 @@ export default function HomePage() {
           <option value="year-desc">Newest first</option>
           <option value="year-asc">Oldest first</option>
         </select>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() => dispatch({ type: "reset" })}
-        >
+        <button type="button" className="btn btn-ghost" onClick={resetView}>
           Reset
         </button>
       </div>
 
       {isLoading && (
-        <div className="state">
+        <div className="state" role="status" aria-live="polite">
           <div className="spinner" aria-hidden="true" />
           Loading your books...
         </div>
       )}
 
       {isError && (
-        <div className="error-box">
+        <div className="error-box" role="alert">
           <h3>Couldn&apos;t load books</h3>
-          <p className="hint">{(error as Error)?.message ?? "Please try again."}</p>
+          <p className="hint">{error instanceof Error ? error.message : "Please try again."}</p>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => refetch()}>
             Retry
           </button>
@@ -135,13 +145,20 @@ export default function HomePage() {
 
       {!isLoading && !isError && visibleBooks.length === 0 && (
         <div className="empty">
-          <h3>No books yet</h3>
+          <h3>{books?.length ? "No books match your filters" : "No books yet"}</h3>
           <p>
-            Nothing matches your filters.{" "}
-            <Link to="/add" style={{ color: "var(--primary)", fontWeight: 600 }}>
-              Add a book
-            </Link>{" "}
-            to get started.
+            {books?.length ? (
+              <>
+                Try changing your search or filters. <button type="button" className="text-button" onClick={resetView}>Clear filters</button>
+              </>
+            ) : (
+              <>
+                Add a book to get started. {" "}
+                <Link to="/add" className="text-link">
+                  Add a book
+                </Link>
+              </>
+            )}
           </p>
         </div>
       )}

@@ -1,20 +1,18 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Card } from "@/components/Card";
 import { bookSchema, type BookFormValues } from "@/lib/bookSchema";
 import { GENRES } from "@/types";
-import { searchBooksByTitle } from "@/api/books";
-import { useCreateBook } from "@/hooks/useBooks";
+import { useBooksQuery, useCreateBook } from "@/hooks/useBooks";
 import { useDebounce } from "@/hooks/useDebounce";
 import { PlusIcon, TrashIcon } from "@/components/icons";
 
 export default function AddBookPage() {
   const navigate = useNavigate();
   const createBook = useCreateBook();
-  const [titleTaken, setTitleTaken] = useState(false);
-  const [checkingTitle, setCheckingTitle] = useState(false);
+  const { data: books, isLoading: booksLoading, isError: booksError } = useBooksQuery();
 
   const {
     register,
@@ -37,55 +35,35 @@ export default function AddBookPage() {
   });
 
   const { fields, append, remove } = useFieldArray({ control, name: "tags" });
-
   const titleValue = watch("title");
-  const debouncedTitle = useDebounce(titleValue, 450);
-
-  useEffect(() => {
-    const title = debouncedTitle?.trim();
-    if (!title) {
-      setTitleTaken(false);
-      setCheckingTitle(false);
-      return;
-    }
-
-    let active = true;
-    const controller = new AbortController();
-    setCheckingTitle(true);
-
-    searchBooksByTitle(title, controller.signal)
-      .then((matches) => {
-        if (!active) return;
-        const exists = matches.some(
-          (book) => book.title.trim().toLowerCase() === title.toLowerCase(),
-        );
-        setTitleTaken(exists);
-      })
-      .catch(() => {
-        if (active) setTitleTaken(false);
-      })
-      .finally(() => {
-        if (active) setCheckingTitle(false);
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [debouncedTitle]);
+  const debouncedTitle = useDebounce(titleValue, 350);
+  const normalizedTitle = debouncedTitle.trim().toLowerCase();
+  const titleTaken = useMemo(
+    () =>
+      Boolean(
+        normalizedTitle &&
+          books?.some((book) => book.title.trim().toLowerCase() === normalizedTitle),
+      ),
+    [books, normalizedTitle],
+  );
+  const checkingTitle = Boolean(normalizedTitle && booksLoading);
 
   const onSubmit = handleSubmit(async (values) => {
     if (titleTaken) return;
-    await createBook.mutateAsync({
-      title: values.title,
-      author: values.author,
-      year: values.year,
-      genre: values.genre,
-      read: values.read,
-      cover: values.cover || undefined,
-      tags: values.tags?.map((tag) => tag.value) ?? [],
-    });
-    navigate("/");
+    try {
+      await createBook.mutateAsync({
+        title: values.title,
+        author: values.author,
+        year: values.year,
+        genre: values.genre,
+        read: values.read,
+        cover: values.cover || undefined,
+        tags: values.tags?.map((tag) => tag.value) ?? [],
+      });
+      navigate("/");
+    } catch {
+      return;
+    }
   });
 
   const blockSubmit =
@@ -102,20 +80,45 @@ export default function AddBookPage() {
         <form className="form" onSubmit={onSubmit} noValidate>
           <div className="field">
             <label htmlFor="title">Title</label>
-            <input id="title" className="input" {...register("title")} />
-            {errors.title && <span className="field-error">{errors.title.message}</span>}
-            {!errors.title && checkingTitle && (
-              <span className="hint">Checking availability...</span>
-            )}
-            {!errors.title && !checkingTitle && titleTaken && (
-              <span className="field-error">A book with this title already exists</span>
-            )}
+            <input
+              id="title"
+              className="input"
+              aria-invalid={Boolean(errors.title || titleTaken)}
+              aria-describedby="title-feedback"
+              {...register("title")}
+            />
+            <div id="title-feedback" aria-live="polite">
+              {errors.title && (
+                <span className="field-error" role="alert">
+                  {errors.title.message}
+                </span>
+              )}
+              {!errors.title && checkingTitle && <span className="hint">Checking availability...</span>}
+              {!errors.title && !checkingTitle && titleTaken && (
+                <span className="field-error" role="alert">
+                  A book with this title already exists
+                </span>
+              )}
+              {!errors.title && !checkingTitle && !titleTaken && booksError && (
+                <span className="hint">Existing titles could not be checked.</span>
+              )}
+            </div>
           </div>
 
           <div className="field">
             <label htmlFor="author">Author</label>
-            <input id="author" className="input" {...register("author")} />
-            {errors.author && <span className="field-error">{errors.author.message}</span>}
+            <input
+              id="author"
+              className="input"
+              aria-invalid={Boolean(errors.author)}
+              aria-describedby={errors.author ? "author-error" : undefined}
+              {...register("author")}
+            />
+            {errors.author && (
+              <span id="author-error" className="field-error" role="alert">
+                {errors.author.message}
+              </span>
+            )}
           </div>
 
           <div className="form-row">
@@ -125,14 +128,27 @@ export default function AddBookPage() {
                 id="year"
                 type="number"
                 className="input"
+                aria-invalid={Boolean(errors.year)}
+                aria-describedby={errors.year ? "year-error" : undefined}
                 {...register("year")}
               />
-              {errors.year && <span className="field-error">{errors.year.message}</span>}
+              {errors.year && (
+                <span id="year-error" className="field-error" role="alert">
+                  {errors.year.message}
+                </span>
+              )}
             </div>
 
             <div className="field">
               <label htmlFor="genre">Genre</label>
-              <select id="genre" className="select" defaultValue="" {...register("genre")}>
+              <select
+                id="genre"
+                className="select"
+                defaultValue=""
+                aria-invalid={Boolean(errors.genre)}
+                aria-describedby={errors.genre ? "genre-error" : undefined}
+                {...register("genre")}
+              >
                 <option value="" disabled>
                   Choose a genre
                 </option>
@@ -142,55 +158,79 @@ export default function AddBookPage() {
                   </option>
                 ))}
               </select>
-              {errors.genre && <span className="field-error">{errors.genre.message}</span>}
+              {errors.genre && (
+                <span id="genre-error" className="field-error" role="alert">
+                  {errors.genre.message}
+                </span>
+              )}
             </div>
           </div>
 
           <div className="field">
             <label htmlFor="cover">Cover image URL (optional)</label>
-            <input id="cover" className="input" placeholder="https://..." {...register("cover")} />
-            {errors.cover && <span className="field-error">{errors.cover.message}</span>}
+            <input
+              id="cover"
+              className="input"
+              placeholder="https://..."
+              aria-invalid={Boolean(errors.cover)}
+              aria-describedby={errors.cover ? "cover-error" : undefined}
+              {...register("cover")}
+            />
+            {errors.cover && (
+              <span id="cover-error" className="field-error" role="alert">
+                {errors.cover.message}
+              </span>
+            )}
           </div>
 
           <div className="field">
-            <label>Tags (optional)</label>
-            {fields.map((field, index) => (
-              <div key={field.id} className="tag-row" style={{ marginBottom: "0.5rem" }}>
-                <input
-                  className="input"
-                  placeholder="e.g. classic"
-                  {...register(`tags.${index}.value` as const)}
-                />
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label="Remove tag"
-                  onClick={() => remove(index)}
-                >
-                  <TrashIcon width={16} height={16} />
-                </button>
-              </div>
-            ))}
-            {errors.tags && (
-              <span className="field-error">Each tag must have text</span>
-            )}
+            <span className="field-label">Tags (optional)</span>
+            {fields.map((field, index) => {
+              const tagError = errors.tags?.[index]?.value;
+              const tagId = `tag-${field.id}`;
+              return (
+                <div key={field.id} className="tag-row tag-input-row">
+                  <input
+                    id={tagId}
+                    className="input"
+                    placeholder="e.g. classic"
+                    aria-invalid={Boolean(tagError)}
+                    aria-describedby={tagError ? `${tagId}-error` : undefined}
+                    {...register(`tags.${index}.value` as const)}
+                  />
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={`Remove tag ${index + 1}`}
+                    title="Remove tag"
+                    onClick={() => remove(index)}
+                  >
+                    <TrashIcon width={16} height={16} />
+                  </button>
+                  {tagError && (
+                    <span id={`${tagId}-error`} className="field-error" role="alert">
+                      {tagError.message}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
-              style={{ alignSelf: "flex-start" }}
+              className="btn btn-ghost btn-sm align-start"
               onClick={() => append({ value: "" })}
             >
               <PlusIcon width={16} height={16} /> Add tag
             </button>
           </div>
 
-          <label className="tag-row" style={{ gap: "0.5rem", cursor: "pointer" }}>
+          <label className="checkbox-label">
             <input type="checkbox" {...register("read")} />
             Mark as already read
           </label>
 
           {createBook.isError && (
-            <span className="field-error">
+            <span className="field-error" role="alert">
               Could not save the book. Please try again.
             </span>
           )}

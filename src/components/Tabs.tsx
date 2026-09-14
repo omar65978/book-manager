@@ -25,9 +25,9 @@ export function Tabs({ value, onChange, children }: TabsProps) {
   return <TabsContext.Provider value={{ value, onChange }}>{children}</TabsContext.Provider>;
 }
 
-function TabList({ children }: { children: ReactNode }) {
+function TabList({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs" role="tablist" aria-label={label}>
       {children}
     </div>
   );
